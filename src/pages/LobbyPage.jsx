@@ -2,6 +2,7 @@ import React, { useEffect, useState, useCallback } from "react";
 import { useNavigate } from "react-router-dom";
 import { clearSession, logoutApi } from "../api/authApi";
 import { QRCodeBox } from "../components/QRCode";
+import { VillageFrame, VillageDialog, VillageLoading, IconButton } from "../components/VillageUI";
 import "./LobbyPage.css";
 
 const RULES = [
@@ -26,13 +27,17 @@ export default function LobbyPage() {
   const [joinKeys, setJoinKeys] = useState({}); // roomId -> key mapping
   const [showRules, setShowRules] = useState(false);
   const [showQR, setShowQR] = useState(false);
+  const [activeJoin, setActiveJoin] = useState(null);
+  const [joining, setJoining] = useState(null);
+  const [deleteRoom, setDeleteRoom] = useState(null);
+  const username = localStorage.getItem("username");
   const BASE_URL = process.env.REACT_APP_API_URL;
 
   const phaseTranslations = {
-    WAITING: "Oyuncular bekleniyor",
-    NIGHT: "Şu an Gece oynanıyor",
-    DAY: "Şu an Gündüz oynanıyor",
-    ENDED: "Yeni bir oyun başlamak üzere",
+    WAITING: "Bekliyor",
+    NIGHT: "Gece",
+    DAY: "Gündüz",
+    ENDED: "Tamamlandı",
   };
 
   const getPhaseName = (phase) => {
@@ -66,7 +71,8 @@ export default function LobbyPage() {
   }, [token, navigate, fetchRooms]);
 
   const handleDeleteRoom = async (roomId) => {
-    if (!window.confirm("Odayı silmek istediğine emin misin?")) return;
+    setDeleteRoom(null);
+    setError("");
     try {
       const res = await fetch(`${BASE_URL}/api/rooms/${roomId}`, {
         method: "DELETE",
@@ -83,6 +89,9 @@ export default function LobbyPage() {
   };
 
   const handleJoin = async (roomId) => {
+    if (joining) return;
+    setJoining(roomId);
+    setError("");
     try {
       const key = joinKeys[roomId] || "";
       const url = `${BASE_URL}/api/rooms/${roomId}/join?key=${encodeURIComponent(key)}`;
@@ -102,7 +111,7 @@ export default function LobbyPage() {
       }
     } catch (err) {
       setError("Sunucuya bağlanılamadı.");
-    }
+    } finally { setJoining(null); }
   };
 
   const handleLogout = async () => {
@@ -112,142 +121,82 @@ export default function LobbyPage() {
     } catch (failure) { setError(failure.message); }
   };
 
-  if (loading)
-    return (
-      <div className="lobby-container">
-        <div className="loading-card">
-          <h2>🧛‍♂️ Yükleniyor...</h2>
-        </div>
-      </div>
-    );
+  if (loading) return <VillageLoading />;
 
+  const phaseIcon = { WAITING: "◷", DAY: "☀", NIGHT: "☾", ENDED: "✓" };
+  const isGlobalAdmin = rooms.some(room => room.players?.some(player => player.user?.username === username && player.user?.isAdmin));
   return (
-    <div className="lobby-container">
-      <div className="lobby-background">
-        <div className="lobby-card">
-          {/* Oyun Kuralları ve QR Kod Butonları (sadece header altında) */}
-          {showQR && (
-            <div className="rules-modal-overlay" onClick={() => setShowQR(false)}>
-              <div className="rules-modal" onClick={e => e.stopPropagation()}>
-                <button className="close-btn" onClick={() => setShowQR(false)}>
-                  ✖
-                </button>
-                <h3 style={{ marginBottom: 10 }}>Giriş QR Kodu</h3>
-                <QRCodeBox url={`${window.location.origin}`} />
-              </div>
-            </div>
-          )}
-          <div className="lobby-header">
-            <div className="header-title">
-              <h1>🧛‍♂️ Vampire Village</h1>
-              <h2>🏰 Oda Listesi</h2>
-            </div>
-            {localStorage.getItem("guest") === "true" && <button className="guest-upgrade-btn" onClick={() => navigate("/upgrade")}>Hesap oluştur</button>}
-            <button onClick={handleLogout} className="logout-btn">
-              👤 {localStorage.getItem("username")} - Çıkış Yap
-            </button>
-          </div>
-
-          {/* Kurallar ve QR Kod Butonları */}
-          <div style={{ textAlign: "right", marginBottom: 10, display: 'flex', justifyContent: 'flex-end', gap: 8 }}>
-            <button className="rules-btn" onClick={() => setShowRules(true)}>
-              📜 Oyun Kuralları
-            </button>
-            <button className="rules-btn" onClick={() => setShowQR(true)}>
-              📱 Giriş QR Kodu
-            </button>
-          </div>
-
-          {/* Kurallar Modalı */}
-          {showRules && (
-            <div className="rules-modal-overlay" onClick={() => setShowRules(false)}>
-              <div className="rules-modal" onClick={e => e.stopPropagation()}>
-                <button className="close-btn" onClick={() => setShowRules(false)}>
-                  ✖
-                </button>
-                {RULES.map((rule, idx) => (
-                  <div key={idx} style={{ marginBottom: 18 }}>
-                    <h3 style={{ marginBottom: 6 }}>{rule.title}</h3>
-                    <pre style={{ background: '#f8f8f8', padding: 10, borderRadius: 6, fontSize: 14 }}>{rule.content}</pre>
-                  </div>
-                ))}
-              </div>
-            </div>
-          )}
-
-          {error && <div className="error-message">❌ {error}</div>}
-
-          <div className="rooms-section">
-            {rooms.length === 0 ? (
-              <div className="no-rooms">
-                <h3>🏚️ Henüz oda yok</h3>
-                <p>İlk odayı siz oluşturun!</p>
-              </div>
-            ) : (
-              <div className="rooms-list">
-                {rooms.map((room) => {
-                  return (
-                    <div key={room.id} className="room-card">
-                      <div className="room-info">
-                        <h3 className="room-name">🏠 {room.name}</h3>
-                        <div className="room-details">
-                          <span className="room-players">
-                            👥 {room.players?.length || 0} / {room.maxPlayers || 10} oyuncu
-                          </span>
-                          <span className="room-owner">
-                            👑 {room.owner?.username || "Bilinmiyor"}
-                          </span>
-                          <span className="room-phase">
-                            ⏰ {getPhaseName(room.currentPhase)}
-                          </span>
-                        </div>
-                      </div>
-                      <div className="room-actions">
-                        {room.locked && (
-                          <input
-                            placeholder="🔑 Oda anahtarını girin"
-                            value={joinKeys[room.id] || ""}
-                            onChange={(e) =>
-                              setJoinKeys({
-                                ...joinKeys,
-                                [room.id]: e.target.value,
-                              })
-                            }
-                            className="join-key-input"
-                          />
-                        )}
-                        <div className="room-buttons">
-                          <button
-                            onClick={() => handleJoin(room.id)}
-                            className="join-btn"
-                          >
-                            🚪 Katıl
-                          </button>
-                          <button
-                            onClick={() => handleDeleteRoom(room.id)}
-                            className="delete-btn"
-                          >
-                            🗑️ Sil
-                          </button>
-                        </div>
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
-            )}
-          </div>
-
-          <div className="create-room-section">
-            <button
-              onClick={() => navigate("/create-room")}
-              className="create-room-btn"
-            >
-              ➕ Yeni Oda Oluştur
-            </button>
-          </div>
+    <VillageFrame className="lobby-view">
+      <header className="v-header">
+        <span className="v-brand-mark" aria-hidden="true">🧛</span>
+        <div className="v-header-text">
+          <h1>Vampire Village</h1>
+          <small>{username}</small>
         </div>
+        <div className="v-header-tools">
+          <IconButton label="Oyun kuralları" onClick={() => setShowRules(true)}>?</IconButton>
+          <IconButton label="Giriş QR kodu" onClick={() => setShowQR(true)}>▦</IconButton>
+          <IconButton label="Çıkış yap" onClick={handleLogout}>⏻</IconButton>
+        </div>
+      </header>
+
+      {localStorage.getItem("guest") === "true" && <button className="lobby-upgrade v-secondary" onClick={() => navigate("/upgrade")}>
+        <span>Misafir hesabı</span><strong>Hesap oluştur →</strong>
+      </button>}
+
+      <div className="v-section-heading lobby-section-heading">
+        <h2>Odalar <span className="v-muted">· {rooms.length}</span></h2>
+        <button className="v-primary lobby-create" onClick={() => navigate("/create-room")}>＋ Yeni oda</button>
       </div>
-    </div>
+      {error && <p className="v-error" role="alert">{error}</p>}
+      {rooms.length === 0 ? <div className="v-panel v-empty">Henüz oda yok. İlk odayı sen oluşturabilirsin.</div> :
+        <div className="lobby-room-list">
+          {rooms.map(room => {
+            const count = room.players?.length || 0;
+            const capacity = room.maxPlayers || 10;
+            const member = room.players?.some(player => player.user?.username === username);
+            const open = room.currentPhase === "WAITING" || room.currentPhase === "ENDED";
+            const unavailable = !member && (!open || count >= capacity);
+            const needsKey = room.locked && !member;
+            return <article key={room.id} className="v-panel lobby-room">
+              <div className="lobby-room-main">
+                <div className="lobby-room-info">
+                  <h3 title={room.name}>{room.locked && <span aria-label="Kilitli oda" className="lobby-lock">🔒</span>}{room.name}</h3>
+                  <small className="v-muted">{room.owner?.username || "Bilinmiyor"}</small>
+                </div>
+                <span className="v-phase" data-phase={room.currentPhase}>{phaseIcon[room.currentPhase]} {getPhaseName(room.currentPhase)}</span>
+              </div>
+              <div className="lobby-room-bottom">
+                <div className="lobby-occupancy" aria-label={count + " / " + capacity + " oyuncu"}>
+                  <span className="lobby-capacity">{count}<small>/{capacity}</small></span>
+                  <span role="progressbar" aria-label="Oda doluluğu" aria-valuemin={0} aria-valuemax={capacity} aria-valuenow={Math.min(count, capacity)}
+                    className="lobby-progress"><i style={{ width: Math.min(100, count * 100 / capacity) + "%" }} /></span>
+                </div>
+                {(room.owner?.username === username || isGlobalAdmin) && <IconButton label={room.name + " odasını sil"} className="v-danger" onClick={() => setDeleteRoom(room)}>×</IconButton>}
+                <IconButton label={member ? room.name + " odasına dön" : room.name + " odasına katıl"} className="v-primary"
+                  disabled={unavailable || joining !== null}
+                  onClick={() => member ? navigate("/game/" + room.id) : needsKey ? setActiveJoin(current => current === room.id ? null : room.id) : handleJoin(room.id)}>→</IconButton>
+              </div>
+              {activeJoin === room.id && needsKey && <form className="lobby-key-form" onSubmit={event => { event.preventDefault(); handleJoin(room.id); }}>
+                <input aria-label="Oda anahtarı" autoFocus placeholder="Oda anahtarı" value={joinKeys[room.id] || ""} required
+                  onChange={event => setJoinKeys(current => ({ ...current, [room.id]: event.target.value }))} />
+                <button className="v-primary" disabled={joining !== null}>Katıl</button>
+              </form>}
+            </article>;
+          })}
+        </div>}
+
+      {showQR && <VillageDialog title="Giriş QR kodu" onClose={() => setShowQR(false)}>
+        <div className="lobby-qr"><QRCodeBox url={window.location.origin} /></div>
+      </VillageDialog>}
+      {showRules && <VillageDialog title="Oyun kuralları" onClose={() => setShowRules(false)}>
+        {RULES.map(rule => <section key={rule.title} className="lobby-rule"><h3>{rule.title}</h3><p>{rule.content}</p></section>)}
+      </VillageDialog>}
+      {deleteRoom && <VillageDialog title="Odayı sil" onClose={() => setDeleteRoom(null)}>
+        <p>{deleteRoom.name} odasını silmek istediğine emin misin?</p>
+        <div className="v-dialog-actions"><button className="v-secondary" onClick={() => setDeleteRoom(null)}>Vazgeç</button>
+          <button className="v-primary" onClick={() => handleDeleteRoom(deleteRoom.id)}>Sil</button></div>
+      </VillageDialog>}
+    </VillageFrame>
   );
 }

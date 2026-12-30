@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from "react";
 import { Navigate } from "react-router-dom";
 import { clearSession, currentSession } from "../api/authApi";
+import { VillageFrame, VillageLoading } from "./VillageUI";
 
 export default function PrivateRoute({ children }) {
   const token = localStorage.getItem("token");
@@ -22,7 +23,7 @@ export default function PrivateRoute({ children }) {
   }, [token]);
 
   if (!token || state === "invalid") return <Navigate to="/" replace />;
-  if (state === "checking") return <p role="status">Oturum kontrol ediliyor…</p>;
-  if (state === "unavailable") return <p role="alert">Sunucuya ulaşılamadı. <button onClick={() => window.location.reload()}>Tekrar dene</button></p>;
+  if (state === "checking") return <VillageLoading />;
+  if (state === "unavailable") return <VillageFrame><p className="v-error" role="alert">Sunucuya ulaşılamadı.</p><button className="v-secondary" onClick={() => window.location.reload()}>Tekrar dene</button></VillageFrame>;
   return children;
 }
