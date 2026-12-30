@@ -1,5 +1,6 @@
 import React, { useEffect, useState, useCallback } from "react";
 import { useNavigate } from "react-router-dom";
+import { clearSession, logoutApi } from "../api/authApi";
 import { QRCodeBox } from "../components/QRCode";
 import "./LobbyPage.css";
 
@@ -43,6 +44,7 @@ export default function LobbyPage() {
       const res = await fetch(`${BASE_URL}/api/rooms`, {
         headers: { Authorization: `Bearer ${token}` },
       });
+      if (res.status === 401 || res.status === 403) { clearSession(); navigate("/", { replace: true }); return; }
       if (!res.ok) throw new Error("Oda listesi alınamadı");
       const data = await res.json();
       setRooms(data);
@@ -51,7 +53,7 @@ export default function LobbyPage() {
     } finally {
       setLoading(false);
     }
-  }, [token, BASE_URL]);
+  }, [token, BASE_URL, navigate]);
 
   useEffect(() => {
     if (!token) {
@@ -83,7 +85,7 @@ export default function LobbyPage() {
   const handleJoin = async (roomId) => {
     try {
       const key = joinKeys[roomId] || "";
-      const url = `${BASE_URL}/api/rooms/${roomId}/join?key=${key}`;
+      const url = `${BASE_URL}/api/rooms/${roomId}/join?key=${encodeURIComponent(key)}`;
       const res = await fetch(url, {
         method: "POST",
         headers: {
@@ -103,9 +105,11 @@ export default function LobbyPage() {
     }
   };
 
-  const handleLogout = () => {
-    localStorage.removeItem("token");
-    navigate("/");
+  const handleLogout = async () => {
+    try {
+      await logoutApi();
+      navigate("/", { replace: true });
+    } catch (failure) { setError(failure.message); }
   };
 
   if (loading)
@@ -138,6 +142,7 @@ export default function LobbyPage() {
               <h1>🧛‍♂️ Vampire Village</h1>
               <h2>🏰 Oda Listesi</h2>
             </div>
+            {localStorage.getItem("guest") === "true" && <button className="guest-upgrade-btn" onClick={() => navigate("/upgrade")}>Hesap oluştur</button>}
             <button onClick={handleLogout} className="logout-btn">
               👤 {localStorage.getItem("username")} - Çıkış Yap
             </button>
@@ -198,7 +203,7 @@ export default function LobbyPage() {
                         </div>
                       </div>
                       <div className="room-actions">
-                        {room.joinKey && (
+                        {room.locked && (
                           <input
                             placeholder="🔑 Oda anahtarını girin"
                             value={joinKeys[room.id] || ""}

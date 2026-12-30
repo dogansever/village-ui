@@ -352,3 +352,5 @@
     padding: 15px;
   }
 }
+
+.guest-upgrade-btn { border: 0; border-radius: 8px; padding: 9px 12px; font-weight: 650; cursor: pointer; background: #76527a; color: white; }

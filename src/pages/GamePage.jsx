@@ -1,6 +1,7 @@
 import React, { useEffect, useState, useCallback } from "react";
 import { useParams, useNavigate } from "react-router-dom";
 import "./GamePage.css";
+import { clearSession } from "../api/authApi";
 
 export default function GamePage() {
   const [actionDisabled, setActionDisabled] = useState(false);
@@ -101,6 +102,8 @@ export default function GamePage() {
       const res = await fetch(`${BASE_URL}/api/rooms/${roomId}`, {
         headers: { Authorization: `Bearer ${token}` },
       });
+      if (res.status === 401) { clearSession(); navigate("/", { replace: true }); return; }
+      if (res.status === 403 || res.status === 404) { navigate("/lobby", { replace: true }); return; }
       if (!res.ok) throw new Error("Oda bilgisi alınamadı");
       const room = await res.json();
       setRoom(room);

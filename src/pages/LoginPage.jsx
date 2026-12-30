@@ -1,69 +1,144 @@
-import React, { useState } from "react";
-import { useNavigate, Link } from "react-router-dom";
-import "./LoginPage.css"; // CSS modülü import
+import React, { useEffect, useState } from "react";
+import { useNavigate } from "react-router-dom";
+import { authRequest, clearSession, currentSession, saveSession } from "../api/authApi";
+import "./LoginPage.css";
 
-export default function LoginPage() {
-  const navigate = useNavigate();
-  const [username, setUsername] = useState("");
-  const [password, setPassword] = useState("");
-  const [error, setError] = useState("");
-  const BASE_URL = process.env.REACT_APP_API_URL;
+const titles = {
+  login: "Giriş yap",
+  guest: "Misafir olarak oyna",
+  register: "Hesap oluştur",
+  recover: "Şifremi unuttum",
+  upgrade: "Hesabını kalıcı yap",
+};
 
-  const handleLogin = async (e) => {
-    e.preventDefault();
-    setError("");
-
-    try {
-      const response = await fetch(`${BASE_URL}/api/auth/login`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ username, password }),
-      });
-
-      if (response.ok) {
-        const data = await response.json();
-        localStorage.setItem("token", data.token);
-        localStorage.setItem("username", username);
-        navigate("/lobby");
-      } else {
-        const err = await response.json();
-        setError(err.message || "Giriş başarısız.");
-      }
-    } catch (err) {
-      setError("Sunucuya bağlanılamadı.");
-    }
-  };
-
+function SecretField({ id, label, value, onChange, autoComplete = "new-password" }) {
+  const [visible, setVisible] = useState(false);
   return (
-    <div className="login-container">
-      <div className="login-background">
-        <div className="login-card">
-          <div className="login-header">
-            <h1>🧛‍♂️ Vampire Village</h1>
-            <h2>Karanlık Dünyaya Giriş</h2>
-            <p>Hesabınızla giriş yapın ve maceraya katılın!</p>
-          </div>
-
-          <form onSubmit={handleLogin} className="login-form">
-            <div className="input-group">
-              <label>👤 Kullanıcı Adı</label>
-              <input
-                type="text"
-                value={username}
-                onChange={(e) => setUsername(e.target.value)}
-                placeholder="Kullanıcı adınızı girin (örn: MustafaBurak)"
-                required
-              />
-            </div>
-
-            {error && <div className="error-message">❌ {error}</div>}
-
-            <button type="submit" className="login-btn">
-              🎮 Giriş Yap
-            </button>
-          </form>
-        </div>
+    <div className="auth-field">
+      <label htmlFor={id}>{label}</label>
+      <div className="auth-secret">
+        <input id={id} type={visible ? "text" : "password"} value={value}
+          onChange={event => onChange(event.target.value)} autoComplete={autoComplete}
+          minLength={8} maxLength={72} required />
+        <button type="button" className="auth-reveal" aria-label={label + (visible ? " gizle" : " göster")}
+          aria-pressed={visible} onClick={() => setVisible(!visible)}>{visible ? "Gizle" : "Göster"}</button>
       </div>
     </div>
+  );
+}
+
+export default function LoginPage({ initialMode = "login" }) {
+  const navigate = useNavigate();
+  const [mode, setMode] = useState(initialMode);
+  const [username, setUsername] = useState(initialMode === "upgrade" ? localStorage.getItem("username") || "" : "");
+  const [password, setPassword] = useState("");
+  const [recoveryHint, setRecoveryHint] = useState("");
+  const [recoveryPassword, setRecoveryPassword] = useState("");
+  const [shownHint, setShownHint] = useState(null);
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [checking, setChecking] = useState(initialMode === "login" && Boolean(localStorage.getItem("token")));
+
+  useEffect(() => {
+    const token = localStorage.getItem("token");
+    if (initialMode !== "login" || !token) return;
+    let active = true;
+    currentSession(token).then(() => {
+      if (active) navigate("/lobby", { replace: true });
+    }).catch(error => {
+      if (!active) return;
+      if (error.status === 401 || error.status === 403) clearSession();
+      else setError("Oturum kontrol edilemedi. Tekrar deneyin.");
+    }).finally(() => { if (active) setChecking(false); });
+    return () => { active = false; };
+  }, [initialMode, navigate]);
+
+  function changeMode(next) {
+    setMode(next);
+    setPassword("");
+    setRecoveryPassword("");
+    setRecoveryHint("");
+    setShownHint(null);
+    setError("");
+  }
+
+  async function submit(event) {
+    event.preventDefault();
+    setBusy(true);
+    setError("");
+    try {
+      const name = username.trim();
+      if (mode === "recover" && shownHint === null) {
+        const result = await authRequest("recovery/hint", { username: name });
+        setShownHint(result.hint);
+        return;
+      }
+      const path = mode === "recover" ? "recovery/reset" : mode;
+      const result = await authRequest(path, {
+        username: name, password, recoveryHint, recoveryPassword,
+      }, mode === "upgrade" ? localStorage.getItem("token") : undefined);
+      saveSession(result);
+      navigate("/lobby", { replace: true });
+    } catch (failure) {
+      setError(failure.message || "İşlem tamamlanamadı.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  const newAccount = mode === "register" || mode === "upgrade";
+  return (
+    <main className="auth-screen">
+      <section className="auth-card" aria-label={titles[mode]}>
+        <header className="auth-heading">
+          <div className="auth-mark" aria-hidden="true">🧛</div>
+          <h1>Vampire Village</h1>
+          <h2>{titles[mode]}</h2>
+        </header>
+        {checking ? <p className="auth-muted" role="status">Oturum kontrol ediliyor…</p> : (
+          <>
+            <form className="auth-form" onSubmit={submit}>
+              <div className="auth-field">
+                <label htmlFor="auth-name">{mode === "guest" ? "Oyuncu adı" : "Kullanıcı adı"}</label>
+                <input id="auth-name" value={username} autoComplete="username" maxLength={40}
+                  placeholder="Kullanıcı adınızı girin" required readOnly={mode === "upgrade" || shownHint !== null}
+                  onChange={event => setUsername(event.target.value)} />
+              </div>
+              {mode === "guest" && <small className="auth-muted">Misafir hesabını daha sonra kalıcı yapabilirsin.</small>}
+              {(mode === "login" || newAccount || (mode === "recover" && shownHint !== null)) && (
+                <>
+                  {mode === "recover" && <p className="auth-hint"><small>Kurtarma ipucun</small><strong>{shownHint}</strong></p>}
+                  <SecretField key={mode + "-password"} id="auth-password" label={mode === "recover" ? "Yeni parola" : "Parola"}
+                    value={password} onChange={setPassword} autoComplete={mode === "login" ? "current-password" : "new-password"} />
+                  {newAccount && <div className="auth-field">
+                    <label htmlFor="auth-hint">Kurtarma ipucu</label>
+                    <input id="auth-hint" value={recoveryHint} onChange={event => setRecoveryHint(event.target.value)}
+                      placeholder="Örn. İlk arabam" maxLength={160} required autoComplete="off" />
+                  </div>}
+                  {(newAccount || mode === "recover") && <SecretField key={mode + "-recovery"} id="auth-recovery"
+                    label="Kurtarma parolası" value={recoveryPassword} onChange={setRecoveryPassword}
+                    autoComplete={mode === "recover" ? "off" : "new-password"} />}
+                </>
+              )}
+              {newAccount && <small className="auth-muted">Parolalar en az 8 karakter olmalı. İpucunda parola kullanma.</small>}
+              {error && <p role="alert" className="auth-error">{error}</p>}
+              <button type="submit" className="auth-primary" disabled={busy}>
+                {busy ? "Bekle…" : mode === "recover" ? (shownHint === null ? "İpucunu göster" : "Yeni parolayı kaydet") : titles[mode]}
+              </button>
+            </form>
+            {mode === "login" ? <div className="auth-other">
+              <button type="button" className="auth-text-button" disabled={busy} onClick={() => changeMode("recover")}>Şifremi unuttum</button>
+              <div className="auth-options">
+                <button type="button" disabled={busy} onClick={() => changeMode("guest")}>⚡ Misafir olarak oyna</button>
+                <button type="button" disabled={busy} onClick={() => changeMode("register")}>＋ Hesap oluştur</button>
+              </div>
+            </div> : <button type="button" className="auth-text-button auth-back" disabled={busy}
+              onClick={() => initialMode === "upgrade" ? navigate("/lobby") : initialMode === "register" ? navigate("/") : changeMode("login")}>
+              ← {mode === "upgrade" ? "Lobiye dön" : "Girişe dön"}
+            </button>}
+          </>
+        )}
+      </section>
+    </main>
   );
 }

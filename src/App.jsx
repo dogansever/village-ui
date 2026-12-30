@@ -13,6 +13,7 @@ function App() {
       <Routes>
         <Route path="/" element={<LoginPage />} />
         <Route path="/register" element={<RegisterPage />} />
+        <Route path="/upgrade" element={<PrivateRoute><LoginPage initialMode="upgrade" /></PrivateRoute>} />
 
         {/* Private Routes */}
         <Route

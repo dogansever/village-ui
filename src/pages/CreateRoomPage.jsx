@@ -40,7 +40,7 @@ export default function CreateRoomPage() {
         const room = await res.json();
         setSuccess(
           `Oda başarıyla oluşturuldu! ${
-            room.joinKey ? `Oda Anahtarı: ${room.joinKey}` : ""
+            joinKey.trim() ? `Oda Anahtarı: ${joinKey.trim()}` : ""
           }`
         );
         setTimeout(() => navigate(`/game/${room.id}`), 2000);
