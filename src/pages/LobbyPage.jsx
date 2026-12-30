@@ -31,6 +31,7 @@ export default function LobbyPage() {
   const [joining, setJoining] = useState(null);
   const [deleteRoom, setDeleteRoom] = useState(null);
   const username = localStorage.getItem("username");
+  const superAdmin = localStorage.getItem("superAdmin") === "true";
   const BASE_URL = process.env.REACT_APP_API_URL;
 
   const phaseTranslations = {
@@ -134,6 +135,7 @@ export default function LobbyPage() {
           <small>{username}</small>
         </div>
         <div className="v-header-tools">
+          {superAdmin && <IconButton label="Yönetim" onClick={() => navigate("/admin")}>🛡</IconButton>}
           <IconButton label="Oyun kuralları" onClick={() => setShowRules(true)}>?</IconButton>
           <IconButton label="Giriş QR kodu" onClick={() => setShowQR(true)}>▦</IconButton>
           <IconButton label="Çıkış yap" onClick={handleLogout}>⏻</IconButton>

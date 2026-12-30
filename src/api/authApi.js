@@ -22,12 +22,14 @@ export function saveSession(session) {
   if (session.token) localStorage.setItem("token", session.token);
   localStorage.setItem("username", session.username);
   localStorage.setItem("guest", String(session.guest));
+  localStorage.setItem("superAdmin", String(session.superAdmin === true));
 }
 
 export function clearSession() {
   localStorage.removeItem("token");
   localStorage.removeItem("username");
   localStorage.removeItem("guest");
+  localStorage.removeItem("superAdmin");
 }
 
 export async function currentSession(token) {
