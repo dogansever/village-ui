@@ -38,7 +38,7 @@ export default function LoginPage({ initialMode = "login" }) {
   const [username, setUsername] = useState(initialMode === "upgrade" ? localStorage.getItem("username") || "" : "");
   const [password, setPassword] = useState("");
   const [recoveryHint, setRecoveryHint] = useState("");
-  const [recoveryPassword, setRecoveryPassword] = useState("");
+  const [recoveryAnswer, setRecoveryAnswer] = useState("");
   const [shownHint, setShownHint] = useState(null);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
@@ -61,7 +61,7 @@ export default function LoginPage({ initialMode = "login" }) {
   function changeMode(next) {
     setMode(next);
     setPassword("");
-    setRecoveryPassword("");
+    setRecoveryAnswer("");
     setRecoveryHint("");
     setShownHint(null);
     setError("");
@@ -78,9 +78,13 @@ export default function LoginPage({ initialMode = "login" }) {
         setShownHint(result.hint);
         return;
       }
+      if ((newAccount || mode === "recover") && password === recoveryAnswer) {
+        setError("Parola ve kurtarma cevabı farklı olmalı.");
+        return;
+      }
       const path = mode === "recover" ? "recovery/reset" : mode;
       const result = await authRequest(path, {
-        username: name, password, recoveryHint, recoveryPassword,
+        username: name, password, recoveryHint, recoveryPassword: recoveryAnswer,
       }, mode === "upgrade" ? localStorage.getItem("token") : undefined);
       saveSession(result);
       navigate(destination, { replace: true });
@@ -120,12 +124,17 @@ export default function LoginPage({ initialMode = "login" }) {
                     <input id="auth-hint" value={recoveryHint} onChange={event => setRecoveryHint(event.target.value)}
                       placeholder="Örn. İlk arabam" maxLength={160} required autoComplete="off" />
                   </div>}
-                  {(newAccount || mode === "recover") && <SecretField key={mode + "-recovery"} id="auth-recovery"
-                    label="Kurtarma parolası" value={recoveryPassword} onChange={setRecoveryPassword}
-                    autoComplete={mode === "recover" ? "off" : "new-password"} />}
+                  {(newAccount || mode === "recover") && <div className="auth-field">
+                    <label htmlFor="auth-recovery-answer">Kurtarma cevabı</label>
+                    <input key={mode + "-answer"} id="auth-recovery-answer" name="recovery-answer" type="text"
+                      value={recoveryAnswer} onChange={event => setRecoveryAnswer(event.target.value)}
+                      autoComplete="off" autoCapitalize="none" autoCorrect="off" spellCheck={false}
+                      data-lpignore="true" data-1p-ignore="true" minLength={8} maxLength={72} required
+                      placeholder="İpucunun cevabını yaz" />
+                  </div>}
                 </>
               )}
-              {newAccount && <small className="auth-muted">Parolalar en az 8 karakter olmalı. İpucunda parola kullanma.</small>}
+              {newAccount && <small className="auth-muted">Parola ve kurtarma cevabı en az 8 karakter ve birbirinden farklı olmalı.</small>}
               {error && <p role="alert" className="auth-error">{error}</p>}
               <button type="submit" className="auth-primary" disabled={busy}>
                 {busy ? "Bekle…" : mode === "recover" ? (shownHint === null ? "İpucunu göster" : "Yeni parolayı kaydet") : titles[mode]}
