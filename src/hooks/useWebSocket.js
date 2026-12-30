@@ -6,7 +6,7 @@ export const useWebSocket = (roomId, onMessageReceived) => {
   const clientRef = useRef(null);
 
   useEffect(() => {
-    const socket = new SockJS("http://localhost:8080/ws-game");
+    const socket = new SockJS((process.env.REACT_APP_API_URL || "") + "/ws-game");
     const client = new Client({
       webSocketFactory: () => socket,
       debug: () => {},
