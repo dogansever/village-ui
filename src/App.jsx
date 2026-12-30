@@ -5,6 +5,7 @@ import RegisterPage from "./pages/RegisterPage";
 import LobbyPage from "./pages/LobbyPage";
 import CreateRoomPage from "./pages/CreateRoomPage";
 import GamePage from "./pages/GamePage";
+import InvitePage from "./pages/InvitePage";
 import PrivateRoute from "./components/PrivateRoute";
 
 function App() {
@@ -12,6 +13,7 @@ function App() {
     <Router>
       <Routes>
         <Route path="/" element={<LoginPage />} />
+        <Route path="/invite/:inviteToken" element={<InvitePage />} />
         <Route path="/register" element={<RegisterPage />} />
         <Route path="/upgrade" element={<PrivateRoute><LoginPage initialMode="upgrade" /></PrivateRoute>} />
 

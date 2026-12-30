@@ -71,3 +71,11 @@
   .game-avatar { width:25px; height:25px; }
   .game-action-button { padding:6px; font-size:.72rem; }
 }
+
+.room-invite-qr { background:#fff; border-radius:14px; padding:12px; display:grid; place-items:center; }
+.room-invite-qr > div { margin-top:0!important; }
+.room-invite-link { display:flex; align-items:center; gap:6px; min-width:0; }
+.room-invite-link input { color:#f4e9ea; background:#16121b; border:1px solid #594453; padding:10px; border-radius:9px; font-size:.8rem; min-width:0; flex:1; }
+.room-invite-link a { text-decoration:none; }
+.room-invite-refresh { width:100%; }
+.room-invite-rotate { display:grid; gap:8px; }

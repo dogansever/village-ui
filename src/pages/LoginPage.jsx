@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, useLocation } from "react-router-dom";
 import { authRequest, clearSession, currentSession, saveSession } from "../api/authApi";
 import "./LoginPage.css";
 
@@ -29,6 +29,11 @@ function SecretField({ id, label, value, onChange, autoComplete = "new-password"
 
 export default function LoginPage({ initialMode = "login" }) {
   const navigate = useNavigate();
+  const location = useLocation();
+  const invite = location.state?.inviteToken;
+  const returnRoom = location.state?.returnRoom;
+  const destination = typeof invite === "string" && /^[A-Za-z0-9_-]{43}$/.test(invite) ? "/invite/" + invite
+    : initialMode === "upgrade" && typeof returnRoom === "string" && /^[a-f0-9-]{36}$/i.test(returnRoom) ? "/game/" + returnRoom : "/lobby";
   const [mode, setMode] = useState(initialMode);
   const [username, setUsername] = useState(initialMode === "upgrade" ? localStorage.getItem("username") || "" : "");
   const [password, setPassword] = useState("");
@@ -44,14 +49,14 @@ export default function LoginPage({ initialMode = "login" }) {
     if (initialMode !== "login" || !token) return;
     let active = true;
     currentSession(token).then(() => {
-      if (active) navigate("/lobby", { replace: true });
+      if (active) navigate(destination, { replace: true });
     }).catch(error => {
       if (!active) return;
       if (error.status === 401 || error.status === 403) clearSession();
       else setError("Oturum kontrol edilemedi. Tekrar deneyin.");
     }).finally(() => { if (active) setChecking(false); });
     return () => { active = false; };
-  }, [initialMode, navigate]);
+  }, [initialMode, navigate, destination]);
 
   function changeMode(next) {
     setMode(next);
@@ -78,7 +83,7 @@ export default function LoginPage({ initialMode = "login" }) {
         username: name, password, recoveryHint, recoveryPassword,
       }, mode === "upgrade" ? localStorage.getItem("token") : undefined);
       saveSession(result);
-      navigate("/lobby", { replace: true });
+      navigate(destination, { replace: true });
     } catch (failure) {
       setError(failure.message || "İşlem tamamlanamadı.");
     } finally {
@@ -128,12 +133,13 @@ export default function LoginPage({ initialMode = "login" }) {
             </form>
             {mode === "login" ? <div className="auth-other">
               <button type="button" className="auth-text-button" disabled={busy} onClick={() => changeMode("recover")}>Şifremi unuttum</button>
+              {invite ? <button type="button" className="auth-text-button" onClick={() => navigate(destination)}>← Davete dön</button> :
               <div className="auth-options">
                 <button type="button" disabled={busy} onClick={() => changeMode("guest")}>⚡ Misafir olarak oyna</button>
                 <button type="button" disabled={busy} onClick={() => changeMode("register")}>＋ Hesap oluştur</button>
-              </div>
+              </div>}
             </div> : <button type="button" className="auth-text-button auth-back" disabled={busy}
-              onClick={() => initialMode === "upgrade" ? navigate("/lobby") : initialMode === "register" ? navigate("/") : changeMode("login")}>
+              onClick={() => initialMode === "upgrade" ? navigate(destination) : initialMode === "register" ? navigate("/") : changeMode("login")}>
               ← {mode === "upgrade" ? "Lobiye dön" : "Girişe dön"}
             </button>}
           </>

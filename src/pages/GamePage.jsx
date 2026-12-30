@@ -2,6 +2,7 @@ import React, { useEffect, useState, useCallback } from "react";
 import { useParams, useNavigate, useLocation } from "react-router-dom";
 import { clearSession } from "../api/authApi";
 import { VillageFrame, VillageDialog, VillageLoading, IconButton } from "../components/VillageUI";
+import RoomInviteDialog from "../components/RoomInviteDialog";
 import "./GamePage.css";
 
 const roles = {
@@ -102,6 +103,7 @@ export default function GamePage() {
   const [actionBusy, setActionBusy] = useState(false);
   const [phaseBusy, setPhaseBusy] = useState(false);
   const [confirmation, setConfirmation] = useState(null);
+  const [showInvite, setShowInvite] = useState(false);
   const [notification, setNotification] = useState(null);
   const [timer, setTimer] = useState(0);
   const [timerActive, setTimerActive] = useState(false);
@@ -236,6 +238,8 @@ export default function GamePage() {
         <IconButton label="Lobiye dön" onClick={() => navigate("/lobby")}>←</IconButton>
         <div className="v-header-text"><h1 title={room.name}>{room.name}</h1><span className="v-phase" data-phase={phase}>{phaseInfo.icon} {phaseInfo.name}</span></div>
         {timerActive && <span className={"game-timer" + (timer <= 10 ? " timer-warning" : "")} aria-label="Kalan süre">{time}</span>}
+        <IconButton label="Oda davet QR kodu" onClick={() => setShowInvite(true)}>▦</IconButton>
+        {player.user?.guest === true && <IconButton label="Hesap oluştur" onClick={() => navigate("/upgrade", { state: { returnRoom: roomId } })}>＋</IconButton>}
       </header>
 
       {isAdmin && <section className="v-panel game-admin" aria-label="Yönetici kontrolleri">
@@ -295,6 +299,7 @@ export default function GamePage() {
         </div>
       </div>}
       {notification && <div className={"game-toast " + notification.type} role={notification.type === "error" ? "alert" : "status"}>{notification.message}</div>}
+      {showInvite && <RoomInviteDialog roomId={roomId} onClose={() => setShowInvite(false)} />}
       {confirmation && <VillageDialog title={confirmation.title} onClose={() => setConfirmation(null)}>
         <p>{confirmation.message}</p>
         <div className="v-dialog-actions"><button className="v-secondary" onClick={() => setConfirmation(null)}>Vazgeç</button>

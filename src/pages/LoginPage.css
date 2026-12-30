@@ -44,3 +44,5 @@
 
 .auth-mark { overflow: hidden; }
 .auth-mark img { width:100%; height:100%; display:block; }
+
+.invite-guest-form { margin-top:14px; }
