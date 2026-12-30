@@ -91,7 +91,7 @@ export default function LoginPage({ initialMode = "login" }) {
     <main className="auth-screen">
       <section className="auth-card" aria-label={titles[mode]}>
         <header className="auth-heading">
-          <div className="auth-mark" aria-hidden="true">🧛</div>
+          <div className="auth-mark" aria-hidden="true"><img src={(process.env.PUBLIC_URL || "") + "/logo192.png?v=2"} alt="" /></div>
           <h1>Vampire Village</h1>
           <h2>{titles[mode]}</h2>
         </header>

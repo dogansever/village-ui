@@ -41,3 +41,6 @@
 .auth-hint small { color: #b69eae; font-size: .76rem; }
 .auth-card button:disabled { opacity: .55; cursor: wait; }
 .auth-card button:focus-visible { outline: 2px solid #e6a1b6; outline-offset: 2px; }
+
+.auth-mark { overflow: hidden; }
+.auth-mark img { width:100%; height:100%; display:block; }

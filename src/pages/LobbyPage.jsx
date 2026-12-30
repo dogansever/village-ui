@@ -128,7 +128,7 @@ export default function LobbyPage() {
   return (
     <VillageFrame className="lobby-view">
       <header className="v-header">
-        <span className="v-brand-mark" aria-hidden="true">🧛</span>
+        <span className="v-brand-mark" aria-hidden="true"><img src={(process.env.PUBLIC_URL || "") + "/logo192.png?v=2"} alt="" /></span>
         <div className="v-header-text">
           <h1>Vampire Village</h1>
           <small>{username}</small>
